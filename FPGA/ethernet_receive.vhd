@@ -10,6 +10,7 @@ library ieee;
 use ieee.std_logic_1164.all;
 use IEEE.NUMERIC_STD.all;
 
+use work.wallclock_signals_pkg.all;
 entity ethernet_receive is
   generic (
     lastRamAddress : integer := 1532
@@ -28,21 +29,24 @@ entity ethernet_receive is
     is_mcu_pkt_tog_o : out std_logic;
     is_rtp_pkt_tog_o : out std_logic;
 
-    is_ptp_frame_o : out std_logic
+    is_ptp_frame_o : out std_logic;
+    rx_timestamp_i : in t_eth_timestamp
   );
 end entity;
 
 architecture Behavioral of ethernet_receive is
-  type t_SM_Ethernet is (s_Idle, s_Read, s_FrameRdy, s_Done);
+  type t_SM_Ethernet is (s_Idle, s_Read, s_FrameRdy, s_WriteTimestamp, s_Done);
   signal s_SM_Ethernet  : t_SM_Ethernet           := s_Idle;
-  signal ram_ptr        : integer range 0 to 1532 := 0; -- we expecting not more than 2^11 bytes per frame
+  signal ram_ptr        : integer range 0 to 2047 := 0; -- frame bytes + timestamp trailer; RAM stores only up to lastRamAddress
   signal udp_port_sig   : std_logic_vector(15 downto 0);
   signal is_ipv4        : std_logic;
   signal is_udp         : std_logic;
-  signal is_rtp_pkt_tog : std_logic;
-  signal is_mcu_pkt_tog : std_logic;
-  signal mcu_pkt_pending : std_logic;  -- deferred MCU toggle
-  signal ptp_frame_qualifier : std_logic;
+  signal is_rtp_pkt_tog : std_logic := '0';
+  signal is_mcu_pkt_tog : std_logic := '0';
+  signal mcu_pkt_pending : std_logic := '0';  -- deferred MCU toggle
+  signal ptp_frame_qualifier : std_logic := '0';
+  signal ts_write_index : integer range 0 to 5;
+  signal ts_latch : t_eth_timestamp;
 begin
   process (rx_clk)
   begin
@@ -90,8 +94,14 @@ begin
                   is_ipv4 <= '0';
                 end if;
               end if;
-              if (ram_ptr = 23 and rx_data = x"11") then
-                is_udp <= '1';
+              if (ram_ptr = 23) then
+                -- Bind the shared TSU value to THIS frame while we are still
+                -- inside it; a later latch could pick up the next frame's
+                -- timestamp during bursts.
+                ts_latch <= rx_timestamp_i;
+                if (rx_data = x"11") then
+                  is_udp <= '1';
+                end if;
               end if;
               if (ram_ptr = 36) then
                 udp_port_sig(15 downto 8) <= rx_data;
@@ -119,12 +129,32 @@ begin
             end if;
           else
             -- end of frame
-            s_SM_Ethernet <= s_FrameRdy;
+            s_SM_Ethernet <= s_WriteTimestamp;
           end if;
         else
           -- an error occured
           s_SM_Ethernet <= s_Done;
         end if;
+
+
+      elsif (s_SM_Ethernet = s_WriteTimestamp) then
+        -- Append the latched RX timestamp behind the frame data:
+        -- [sec(3:0)][ns 7:0][ns 15:8][ns 23:16][ns 29:24].
+        -- eth_ram writes every rx_clk cycle, so the write index must advance
+        -- together with the data byte (out-of-range writes are dropped there).
+        receive_byte_index <= to_unsigned(ram_ptr, 11);
+        ram_ptr <= ram_ptr + 1;
+        ts_write_index <= ts_write_index + 1;
+        case ts_write_index is
+            when 0      => received_byte <= "0000" & std_logic_vector(ts_latch.seconds);
+            when 1      => received_byte <= std_logic_vector(ts_latch.nanoseconds(7 downto 0));
+            when 2      => received_byte <= std_logic_vector(ts_latch.nanoseconds(15 downto 8));
+            when 3      => received_byte <= std_logic_vector(ts_latch.nanoseconds(23 downto 16));
+            when others =>
+              s_SM_Ethernet <= s_FrameRdy;
+              received_byte <= "00" & std_logic_vector(ts_latch.nanoseconds(29 downto 24));
+              ts_write_index <= 0;
+          end case;
 
       elsif (s_SM_Ethernet = s_FrameRdy) then
         -- set signal, that frame in RAM is completed
