@@ -4,16 +4,16 @@ use ieee.std_logic_1164.all;
 entity ethernet_packet_aggregator is
 	port
 	(
-		tx_en0_i	: in std_logic;
-		data0_i	: in std_logic_vector(7 downto 0);
-		tx_en1_i	: in std_logic;
-		data1_i	: in std_logic_vector(7 downto 0);
-		tx_en2_i	: in std_logic;
-		data2_i	: in std_logic_vector(7 downto 0);
-		tx_en3_i	: in std_logic;
-		data3_i	: in std_logic_vector(7 downto 0);
-		tx_en4_i	: in std_logic;
-		data4_i	: in std_logic_vector(7 downto 0);
+		tx_en0_i	: in std_logic := '0';
+		data0_i	: in std_logic_vector(7 downto 0) := (others => '0');
+		tx_en1_i	: in std_logic := '0';
+		data1_i	: in std_logic_vector(7 downto 0)  := (others => '0');
+		tx_en2_i	: in std_logic := '0';
+		data2_i	: in std_logic_vector(7 downto 0)  := (others => '0');
+		tx_en3_i	: in std_logic := '0';
+		data3_i	: in std_logic_vector(7 downto 0) := (others => '0');
+		tx_en4_i	: in std_logic := '0';
+		data4_i	: in std_logic_vector(7 downto 0)  := (others => '0');
 
 		tx_en_o	: out std_logic;
 		data_o	: out std_logic_vector(7 downto 0)

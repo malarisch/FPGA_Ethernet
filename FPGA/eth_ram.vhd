@@ -49,10 +49,10 @@ architecture Behavioral of eth_ram is
 	signal ip_type_sig: STD_LOGIC_VECTOR(15 downto 0) := (others => '0');
 	signal udp_dst_port_sig: STD_LOGIC_VECTOR(15 downto 0) := (others => '0');
 	signal processing_stage: integer range 0 to 5;
-	signal is_rtp_pkt: std_logic;
-	signal is_mcu_pkt: std_logic;
-	signal is_rtp_pkt_tog: std_logic;
-	signal is_mcu_pkt_tog: std_logic;
+	signal is_rtp_pkt: std_logic := '0';
+	signal is_mcu_pkt: std_logic := '0';
+	signal is_rtp_pkt_tog: std_logic := '0';
+	signal is_mcu_pkt_tog: std_logic :='0';
 
 begin
 	-- writing data to ram and synchronous read
@@ -60,7 +60,7 @@ begin
 	begin
 		if rising_edge(rx_clk) then
 			-- write to RAM
-			if (writeAddr <= lastAddress) then
+			if (writeAddr <= to_unsigned(lastAddress, writeAddr'length)) then
 				ram_rtp(to_integer(writeAddr)) <= data_in;
 				ram_mcu(to_integer(writeAddr)) <= data_in;
 			end if;

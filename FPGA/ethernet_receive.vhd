@@ -24,7 +24,7 @@ entity ethernet_receive is
 
     receive_byte_index         : out unsigned(10 downto 0); -- 11 bit to store one full fifo
     received_byte         : out std_logic_vector(7 downto 0);
-    frame_rdy        : out std_logic; -- ready
+    frame_rdy        : out std_logic := '0'; -- ready
     rx_byte_count    : out unsigned(10 downto 0);
     is_mcu_pkt_tog_o : out std_logic;
     is_rtp_pkt_tog_o : out std_logic;
@@ -39,8 +39,8 @@ architecture Behavioral of ethernet_receive is
   signal s_SM_Ethernet  : t_SM_Ethernet           := s_Idle;
   signal ram_ptr        : integer range 0 to 2047 := 0; -- frame bytes + timestamp trailer; RAM stores only up to lastRamAddress
   signal udp_port_sig   : std_logic_vector(15 downto 0);
-  signal is_ipv4        : std_logic;
-  signal is_udp         : std_logic;
+  signal is_ipv4        : std_logic := '0';
+  signal is_udp         : std_logic := '0';
   signal is_rtp_pkt_tog : std_logic := '0';
   signal is_mcu_pkt_tog : std_logic := '0';
   signal mcu_pkt_pending : std_logic := '0';  -- deferred MCU toggle
